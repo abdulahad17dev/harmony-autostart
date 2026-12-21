@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.avatr.ivi.noticecenter"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <!-- BAL exemption candidate (also appops / pm grant tested) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Explicit launch of redteam.tube/.MainActivity needs package visibility. -->
+    <queries>
+        <package android:name="redteam.tube" />
+    </queries>
+
+    <application android:label="@string/app_name">
+
+        <!-- Squats the dangling authority that CarDispCtrlSvc
+             KeepAliveService.wakeClient() computes as
+             "content://" + pkg + ".provider" and calls with "startProc". -->
+        <provider
+            android:name=".NoticecenterProvider"
+            android:authorities="com.avatr.ivi.noticecenter.provider"
+            android:exported="true" />
+    </application>
+</manifest>

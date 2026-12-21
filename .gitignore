@@ -1,0 +1,9 @@
+# harmony-autostart - generated / local-only files
+build/
+*.apk
+*.idsig
+dev.keystore
+reboot_check.txt
+*.log
+.DS_Store
+Thumbs.db
