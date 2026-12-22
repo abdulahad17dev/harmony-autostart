@@ -43,10 +43,13 @@ dir /s /b "%SRC%\*.java" > "%OUT%\sources.txt"
 if errorlevel 1 ( echo ERROR: javac failed & exit /b 1 )
 echo   Compilation OK
 
-echo === [3/6] d8 to DEX ===
-call "%BT%\d8.bat" --release --min-api 22 --lib "%PLATFORM%\android.jar" --output "%OUT%" "%OUT%\classes\com\avatr\ivi\noticecenter\*.class" 2>&1
-if errorlevel 1 ( echo ERROR: d8 failed & exit /b 1 )
-echo   DEX OK
+echo === [3/6] R8 minify + dex ===
+set "OUTJAR=%OUT%\classes.jar"
+"%JDK%\jar.exe" cf "%OUTJAR%" -C "%OUT%\classes" .
+if errorlevel 1 ( echo ERROR: jar cf failed & exit /b 1 )
+"%JDK%\java.exe" -cp "%BT%\lib\d8.jar" com.android.tools.r8.R8 --release --min-api 22 --lib "%PLATFORM%\android.jar" --pg-conf "%PROJECT%proguard-rules.pro" --output "%OUT%" "%OUTJAR%" 2>&1
+if errorlevel 1 ( echo ERROR: R8 failed & exit /b 1 )
+echo   R8 OK
 
 echo === [4/6] aapt2 compile resources ===
 call "%BT%\aapt2.exe" compile --dir "%PROJECT%res" -o "%OUT%\res.zip" 2>&1

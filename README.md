@@ -18,7 +18,14 @@ content://<whitelist entry>.provider
 
 and calls `ContentResolver.call(uri, "startProc", null, bundle)` to "wake" that package. Since no owner exists, the authority is **free**: any third-party app can declare it and receive a boot-triggered call from the system — **no root, no `RECEIVE_BOOT_COMPLETED`, no adb, no launcher**.
 
-This project is a standalone app with **exactly that package name** which owns the authority and, on `startProc`, launches `redteam.tube` as a *visible* proof of autostart. Verified across a real reboot.
+This project contains **two components**:
+
+| Component | Role | Package | Size |
+|-----------|------|---------|------|
+| **noticecenter** | Boot-triggered provider — receives `startProc` from the system | `com.avatr.ivi.noticecenter` | 12 KB (Java) |
+| **autostarter** | User-chosen app launcher — lets the user pick which apps to launch at boot | `com.redautostart` | 67 KB (Kotlin, R8) |
+
+On `startProc`, noticecenter launches `com.redautostart/.AutostartService` via `PendingIntent.getForegroundService()`. The autostarter then opens the user's selected apps one by one. Verified across a real reboot.
 
 ---
 
@@ -68,7 +75,7 @@ Four triggers (all verified in code):
 
 `NoticecenterProvider.call("startProc", ...)`:
 1. writes a **durable marker** to `files/startproc_hit.txt` (survives reboot; `logcat` does **not** — Huawei logd drops app INFO logs during boot churn);
-2. launches `redteam.tube/.MainActivity` (user 11) via `PendingIntent.send()`;
+2. launches `com.redautostart/.AutostartService` (user 11) via `PendingIntent.getForegroundService()`;
 3. returns a small `Bundle`.
 
 `getlog` method returns the marker over `content call` (`run-as` is blocked on this device even for debuggable apps).
@@ -113,10 +120,10 @@ Also confirmed at that reboot:
 | Build | `user`, SELinux Enforcing, bootloader locked, **no root/su** |
 | Active user | `11` (user 0 = owner, user 10 = NoLoginUser) |
 | `ro.logsystem.usertype` | `3` (non-commercial) |
-| Verified target app | `redteam.tube` / `.MainActivity`, uid 10091, installed for users 10/11 only |
+| Verified target app | `com.redautostart` / `.AutostartService`, uid varies, installed for user 11 only |
 | adb | `/c/platform-tools/adb.exe`, serial `R3267H453187` (USB) |
 
-`pm list packages` (default user 0) does **not** show `redteam.tube` or our app — always use `--user 11`.
+`pm list packages` (default user 0) does **not** show `com.redautostart` or our app — always use `--user 11`.
 
 ---
 
@@ -368,7 +375,7 @@ Marker line format:
 
 - [x] Standalone exact-name app, exported provider, durable marker, `getlog`
 - [x] Session-install + one-time appop grant, one-shot `install.sh`
-- [x] Visible autostart proof (`redteam.tube`) from fully stopped state
+- [x] Visible autostart proof (`com.redautostart` → user-chosen apps) from fully stopped state
 - [x] Reboot verification script + full research report
 - [ ] **Replace the launch with an install**: on `startProc`, invoke `AdbClient` / session-install → automatic APK install at every power-on (the original goal). ❗ Experiment 1 (§6.5) proved a direct app-uid session does NOT work; use the ADB-client path.
 - [ ] **Auto-arm `adbd` TCP after reboot**: phone as USB-OTG host running `adb tcpip 5555`, or a privileged deputy (both `service.adb.tcp.port` and `persist.adb.tcp.port` are SELinux-denied for shell).
