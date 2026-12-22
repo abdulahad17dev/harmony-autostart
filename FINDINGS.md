@@ -444,9 +444,17 @@ content call --user 11 --uri content://com.avatr.ivi.noticecenter.provider \
 
 поднимает провайдер, а он — `redteam.tube/.MainActivity`. Провайдер дополнительно пишет durable-маркер и отдаёт его методом `getlog`.
 
-### 10.5. Что осталось проверить
+### 10.5. Финальная проверка на реальном ребуте — ПРОЙДЕНА ✅
 
-Симуляции идут от `callingUid=2000` (shell). Окончательное доказательство — **очередной ребут**: системный `cardispctrlsvc` (uid 10126) сам дёрнет `startProc`, и `redteam.tube` должна открыться без всяких команд. Проверяется `check_reboot.sh` (обновлён: владелец authority = `com.avatr.ivi.noticecenter`, контрольный вызов идёт на `--user 11`, добавлены разделы 7 — top activity и состояние SAW appop).
+`verify_reboot.sh` после очередной перезагрузки (boot ~02:44, power-on 05:26, uptime ~2ч46):
+
+- маркер: `02:43:34 start_user_unlock` и `02:53:25 / 02:54:58 / 03:01:56 / 05:26:52 start_str` — все `method=startProc arg=null callingUid=10126` + `STRATEGY2 PendingIntent SENT`;
+- `logcat`: `05:28:14 input_focus: Focus entering ... redteam.tube/redteam.tube.MainActivity` (затем `wm_pause_activity` — ГУ переключилась на `ActivityCarControl`, поэтому проверка «топ» спустя 2 часа показывает другое приложение);
+- `dumpsys activity recents`: `Task #1101264 A=1110091:redteam.tube U=11`, `mLastPausedActivity: redteam.tube/.MainActivity`;
+- `SYSTEM_ALERT_WINDOW: allow` пережил ребут; `service.adb.tcp.port` снова **пуст**, `:5555` нет (adbd ETIME 2ч45, USB-only);
+- владелец authority: `com.avatr.ivi.noticecenter/.NoticecenterProvider`.
+
+Итого: **система сама, без единой команды, на бутe/power-on вызывает код стороннего приложения, и тот поднимает активность.** Цепочка подтверждена end-to-end на реальном устройстве.
 
 ### 10.6. Файлы нового проекта
 

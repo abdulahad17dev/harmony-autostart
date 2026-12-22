@@ -75,11 +75,25 @@ Four triggers (all verified in code):
 
 ### 1.3 Decisive reboot evidence (2026-12-22)
 
-```
-content call --user 11 --uri content://com.avatr.ivi.noticecenter.provider --method getlog
+Two reboots were verified. The **final** one (`verify_reboot.sh`, uptime ~2 h 46 min after boot ~02:44, power-on at 05:26) produced several real system calls in the durable marker:
 
-2026-12-22 02:03:10 method=startProc arg=null callingUid=10126 extras=[reason]
 ```
+2026-12-22 02:43:34 method=startProc arg=null callingUid=10126 reason=start_user_unlock extras=[reason]
+2026-12-22 02:53:25 method=startProc arg=null callingUid=10126 reason=start_str extras=[reason]
+2026-12-22 05:26:52 method=startProc arg=null callingUid=10126 reason=start_str extras=[reason]
+                                  | STRATEGY2 PendingIntent SENT (with BG-start options)
+```
+
+And the visual launch is proven independently of the marker:
+
+```
+logcat: 05:28:14 input_focus: [Focus entering ... redteam.tube/redteam.tube.MainActivity ...]
+        05:28:16 wm_pause_activity ... redteam.tube/.MainActivity ...
+dumpsys activity recents: Task #1101264 A=1110091:redteam.tube U=11
+        mLastPausedActivity: ActivityRecord{... u11 redteam.tube/.MainActivity ...}
+```
+
+(i.e. it came to the foreground at power-on; the head unit later switched to `ActivityCarControl`, which is why a top-activity check minutes later shows a different app.)
 
 `cmd package list packages --uid 10126` → `com.huawei.cardispctrlsvc`.
 `arg=null` matches `wakeClient` exactly; our own simulations are always `arg=<something>, callingUid=2000`.
@@ -296,13 +310,13 @@ It writes `reboot_check.txt` with uptime, authority owner, **durable marker**, a
 | String `com.avatr.ivi.noticecenter.provider` hardcoded in firmware | ❌ NO — computed as `"content://" + pkg + ".provider"` |
 | `com.avatr.ivi.noticecenter` in `KeepAliveService.WHITE_LIST` | ✅ YES, only entry, `CarDispCtrlSvc.apk` |
 | System calls `startProc` at boot / power-on / unlock / switch | ✅ 4 triggers in code |
-| Real call after reboot | ✅ `02:03:10`, `arg=null`, `callingUid=10126` (cardispctrlsvc) |
+| Real call after reboot | ✅ `02:43:34 start_user_unlock` + `05:26:52 start_str`, `arg=null`, `callingUid=10126` (cardispctrlsvc) |
 | Authority free before squatting | ✅ `dumpsys activity providers` empty |
 | Squat survives reboot | ✅ YES |
 | Squat gives root/system privileges | ❌ NO — code runs in its own uid; `Binder.getCallingUid()` only reports the caller |
 | `adb tcpip 5555` / adbd TCP survives reboot | ❌ NO — prop empty after boot, adbd USB-only |
 | `adb install` / `pm install` of this APK works | ❌ NO — `INSTALL_FAILED_ABORTED: User rejected permissions`; use session install |
-| `redteam.tube` launched from stopped state by `startProc` | ✅ YES (`ResumedActivity`) |
+| `redteam.tube` launched from stopped state by `startProc` | ✅ YES (`ResumedActivity` + `input_focus` at boot + recents task) |
 | `targetSdk 22` auto-grant of SAW is enough for BAL | ❌ NO — appop `ignore`, need explicit `allow` |
 
 Full background (engineering mode, market `ExtdInstPkgActivity`, `scanInstallApk`, HMF modules, neighboring AVATR refs): see **[FINDINGS.md](FINDINGS.md)**.
