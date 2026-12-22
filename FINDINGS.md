@@ -472,3 +472,20 @@ content call --user 11 --uri content://com.avatr.ivi.noticecenter.provider \
 ### 10.7. Практический вывод по цели
 
 Цепочка «система (uid 10126) → `startProc` → наш провайдер → запуск/инсталл нужного приложения» теперь **работает и переживает ребут** (при одном однократном `appops allow` на этапе установки). Тот же провайдер вместо запуска `redteam.tube` может копировать отложенный APK в `/data/local/tmp` и дёргать `AdbClient`/session-install — получается авто-установка при каждом включении ГУ.
+
+---
+
+## 11. Эксперимент 1: установка напрямую из app uid (2026-12-22) — ОТРИЦАТЕЛЬНЫЙ
+
+Canary `tv_mykey.apk` (`uz.i_tv.player`, 22 405 427 B) staged в `/data/local/tmp/harmony-autostart/pending.apk` (dir 755, file 644). Провайдер файл **видит** (`apk=true/22405427`) — internal storage не нужен, дело не в пути.
+
+| Метод | Результат |
+|---|---|
+| `installtest`: `app_process CLASSPATH=hdb-alsk.dex VehicleSessionInstaller create 11 ...` из app uid | ❌ `IllegalStateException: Requires ADB shell on Android 12. uid=1110205 sdk=31` |
+| `apitest`: `PackageInstaller.createSession` + reflection `installerPackageName=com.huawei.appinstaller.car` | ❌ спуф удался, но `SecurityException: Package com.huawei.appinstaller.car does not belong to 1110205` |
+| `apitest2`: публичный API с дефолтным installerPackageName | ⚠️ `createSession OK`, `openWrite OK 22405427`, `commit()` без исключения, PMS: «session ready, begin to verify & install uz.i_tv.player», но тихий обрыв (`mProgress=0.8`), пакет не установлен |
+| **Контроль из shell** (`VehicleSessionInstaller` + `pm install-write` + `pm install-commit`) | ✅ `Success`, `uz.i_tv.player` установлен (затем удалён) |
+
+Причина (`services.jar`, `PackageInstallerService.createSession/updateHwInstallFlags`): `INSTALL_FROM_ADB` (0x20) ставится только для uid 2000/0, для app uid снимается; `hwInstallFlags` 4/32 вычищаются без `com.huawei.permission.INSTALL_APP_DISABLE_VERIFY` (`signature|privileged`); `hw_adb_install` — это extra системного `CONFIRM_INSTALL`. `setprop service.adb.tcp.port` и `persist.adb.tcp.port` shell'у запрещены SELinux.
+
+**Вывод:** из app uid установить нельзя → следующий этап = `AdbClient` (`127.0.0.1:5555`) + однократное вооружение adbd TCP после ребута (телефон по USB-OTG `adb tcpip 5555`). `startProc` после всех пересборок проверен — по-прежнему поднимает `redteam.tube`. Провайдер пополнен методами `installtest`/`apitest`/`apitest2` и `InstallStatusReceiver`.

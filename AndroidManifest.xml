@@ -21,5 +21,10 @@
             android:name=".NoticecenterProvider"
             android:authorities="com.avatr.ivi.noticecenter.provider"
             android:exported="true" />
+
+        <!-- Result of the EXPERIMENT 1b PackageInstaller.commit() -->
+        <receiver
+            android:name=".NoticecenterProvider$InstallStatusReceiver"
+            android:exported="false" />
     </application>
 </manifest>

@@ -268,6 +268,28 @@ Final code: `startProc` → `pendingIntent()` only (the silent `direct` and 4-se
 
 ---
 
+## 6.5 Experiment 1 — can an APP uid install an APK directly (no shell/adbd)?
+
+**Answer: NO on this build (both paths tested).** Staged canary: `tv_mykey.apk` (`uz.i_tv.player`, 22 405 427 bytes) at `/data/local/tmp/harmony-autostart/pending.apk`, staged by shell (mode 644, dir 755) — the provider **sees it** (`apk=true/22405427`), so the path/internal-storage is NOT the problem.
+
+| Method (from provider, `uid=1110205`) | Result |
+|---|---|
+| `installtest`: `app_process CLASSPATH=hdb-alsk.dex VehicleSessionInstaller create 11 ...` | ❌ `IllegalStateException: Requires ADB shell on Android 12. uid=1110205 sdk=31` — the DEX自身 checks the caller uid |
+| `apitest`: public `PackageInstaller.createSession` + reflection spoof of `SessionParams.installerPackageName = com.huawei.appinstaller.car` | ❌ spoof succeeded, but `SecurityException: Package com.huawei.appinstaller.car does not belong to 1110205` |
+| `apitest2`: same but **default** installerPackageName (our own pkg) | ⚠️ `createSession OK sid=...`, `openWrite OK bytes=22405427`, `commit()` no exception; `PackageInstallerSession: handleStreamValidateAndCommit, session ready, begin to verify & install uz.i_tv.player` — **but then silently aborts**: `mProgress=0.8`, `mFinalStatus=0`, package never installed (`NameNotFoundException`) |
+| **Control: same APK from SHELL** (`VehicleSessionInstaller` + `pm install-write` + `pm install-commit`) | ✅ `Success` → `package:/data/app/.../uz.i_tv.player.../base.apk` installed |
+
+Why the app-uid session is rejected (from `services.jar` → `PackageInstallerService.createSession` / `updateHwInstallFlags`):
+
+- `callingUid == 2000 || 0` → `params.installFlags |= 32` (`INSTALL_FROM_ADB`), installerPackageName cleared. For app uid → `params.installFlags &= -33` (ADB flag removed) and `|= 2` (`INSTALL_REPLACE_EXISTING`).
+- Huawei `hwInstallFlags` bits `4` (`HW_FLAG_DISABLE_APP_VERIFY`) and `32` (`HW_FLAG_IGNORE_APP_VERIFY`) are **stripped** unless the caller holds `com.huawei.permission.INSTALL_APP_DISABLE_VERIFY` — which is `signature|privileged` (unobtainable).
+- `hw_adb_install=true` (in `HwAdbManager.startPackageInstallerForConfirm`) is an intent extra for the system `CONFIRM_INSTALL` flow, not something a third-party session can set.
+- `setprop service.adb.tcp.port` / `persist.adb.tcp.port` both **denied** for shell (`adbd_config_prop`, SELinux); only `adbd` itself sets it when a USB host runs `adb tcpip 5555`.
+
+**Conclusion:** direct install from the app's own uid is blocked by Huawei PMS policy. The autostart trigger still works (verified after all rebuilds), so the next stage is the ADB-client fallback (`AdbClient` from `marketinstaller` → `127.0.0.1:5555`) plus one-time arming of `adbd` TCP after reboot (phone USB-OTG `adb tcpip 5555`, or a privileged deputy).
+
+---
+
 ## 7. Verification commands
 
 ```bash
@@ -329,7 +351,9 @@ Full background (engineering mode, market `ExtdInstPkgActivity`, `scanInstallApk
 |---|---|
 | `startProc` | marker + launch `redteam.tube` (production path) |
 | `getlog` | returns `files/startproc_hit.txt` |
-| `direct` / `pi` / `am` / `all` | diagnostics for individual BAL strategies |
+| `installtest` | Experiment 1a: VehicleSessionInstaller from app uid |
+| `apitest` / `apitest2` | Experiment 1b: public `PackageInstaller` (spoofed / default installerPackageName) |
+| `direct` / `pi` / `am` / `all` | BAL diagnostics (`InstallStatusReceiver` writes commit status) |
 
 Marker line format:
 
@@ -346,8 +370,8 @@ Marker line format:
 - [x] Session-install + one-time appop grant, one-shot `install.sh`
 - [x] Visible autostart proof (`redteam.tube`) from fully stopped state
 - [x] Reboot verification script + full research report
-- [ ] **Replace the launch with an install**: on `startProc`, copy a staged APK from `/data/local/tmp/` and invoke `AdbClient` / `PackageInstaller` session → automatic APK install at every power-on (the original goal)
-- [ ] **Auto-arm `adbd` TCP after reboot**: e.g. phone as USB-OTG host running `adb tcpip 5555`, or find a system deputy that sets `service.adb.tcp.port` (shell cannot: `adbd_config_prop`, SELinux)
+- [ ] **Replace the launch with an install**: on `startProc`, invoke `AdbClient` / session-install → automatic APK install at every power-on (the original goal). ❗ Experiment 1 (§6.5) proved a direct app-uid session does NOT work; use the ADB-client path.
+- [ ] **Auto-arm `adbd` TCP after reboot**: phone as USB-OTG host running `adb tcpip 5555`, or a privileged deputy (both `service.adb.tcp.port` and `persist.adb.tcp.port` are SELinux-denied for shell).
 - [ ] **Configurable target** (package/activity/method) via `SharedPreferences` or intent extras instead of hardcoded `TARGET_PKG`
 - [ ] **Remove the one-time appop grant**: find a BAL path that does not need `SYSTEM_ALERT_WINDOW` (e.g. an exported system deputy with `START_ACTIVITIES_FROM_BACKGROUND`, or a PendingIntent created by the system caller)
 - [ ] **Other dangling AVATR contracts**: `content://com.avatr.ivi.vehiclemode.control/` (BOOTWIZARD_URI), `sceneworld://com.avatr.ivi.sceneworld/squarecontrol` (implicit VIEW in `HwCarControl`), action `com.avatr.ivi.sceneworld.REMOTESCREEN` — additional boot/UI triggers
