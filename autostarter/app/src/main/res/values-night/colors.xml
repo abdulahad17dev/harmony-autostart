@@ -1,0 +1,12 @@
+<resources>
+    <color name="bg">#000000</color>
+    <color name="card">#262626</color>
+    <color name="segment_selected">#D4D4D4</color>
+    <color name="segment_selected_text">#1A1A1A</color>
+    <color name="text">#EAEAEA</color>
+    <color name="text_secondary">#A8A8A8</color>
+    <color name="accent">#317AF7</color>
+    <color name="switch_off">#464646</color>
+    <color name="ripple">#22FFFFFF</color>
+    <bool name="light_bars">false</bool>
+</resources>

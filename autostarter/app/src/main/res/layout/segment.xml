@@ -1,0 +1,1 @@
+<TextView android:stateListAnimator="@animator/press" xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/segment" android:gravity="center" android:textColor="@color/segment_text" android:textSize="18sp" />

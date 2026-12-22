@@ -1,0 +1,61 @@
+<!-- Everything but the list stays in place; only the list scrolls. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical"
+    android:paddingTop="8dp">
+
+    <!-- A long press opens the interval card. -->
+    <TextView
+        android:id="@+id/app_title"
+        android:layout_width="wrap_content"
+        android:layout_height="56dp"
+        android:layout_marginStart="32dp"
+        android:gravity="center_vertical"
+        android:stateListAnimator="@animator/press"
+        android:text="@string/app_name"
+        android:textColor="@color/text"
+        android:textSize="26sp" />
+
+    <include layout="@layout/card_permission" />
+
+    <LinearLayout
+        android:id="@+id/interval_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="32dp"
+        android:layout_marginEnd="32dp"
+        android:layout_marginBottom="12dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView style="@style/Summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingBottom="8dp" android:text="@string/interval_header" />
+
+        <LinearLayout
+            android:id="@+id/intervals"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:background="@drawable/card"
+            android:orientation="horizontal" />
+    </LinearLayout>
+
+    <ScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingStart="32dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="32dp"
+        android:paddingBottom="16dp"
+        android:scrollbarStyle="outsideOverlay">
+
+        <com.redautostart.AppBoard
+            android:id="@+id/board"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false" />
+    </ScrollView>
+</LinearLayout>

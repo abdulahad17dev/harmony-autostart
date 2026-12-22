@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">AutoStart</string>
+    <string name="app_off">Выключено</string>
+    <string name="first">1 · сразу</string>
+    <string name="after">%1$d · через %2$d с</string>
+    <string name="interval_header">Интервал между приложениями</string>
+    <string name="seconds">%d с</string>
+    <string name="permission_title">Нужно разрешение «Поверх других приложений»</string>
+    <string name="permission_text">Без него система не даст запускать приложения из фона. Нажмите, чтобы открыть настройку.</string>
+    <string name="permission_failed">Эта настройка на устройстве недоступна. Выдайте разрешение через ADB</string>
+    <string name="channel">Автозапуск</string>
+    <string name="notification">Запускаю выбранные приложения</string>
+</resources>

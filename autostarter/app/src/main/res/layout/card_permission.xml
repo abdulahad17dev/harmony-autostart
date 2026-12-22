@@ -1,0 +1,4 @@
+<LinearLayout android:id="@+id/permission_card" android:stateListAnimator="@animator/press" xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="32dp" android:layout_marginEnd="32dp" android:layout_marginBottom="12dp" android:background="@drawable/pill" android:minHeight="72dp" android:gravity="center_vertical" android:orientation="vertical" android:paddingHorizontal="20dp" android:paddingVertical="12dp">
+    <TextView style="@style/Title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/permission_title" android:textColor="#FFFFFF" />
+    <TextView style="@style/Summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="@string/permission_text" android:textColor="#D9FFFFFF" />
+</LinearLayout>

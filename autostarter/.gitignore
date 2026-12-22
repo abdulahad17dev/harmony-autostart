@@ -1,0 +1,8 @@
+# AutoStart - generated / local-only files
+build/
+.gradle/
+.kotlin/
+local.properties
+app/build/
+apk/
+mapping-*.txt
