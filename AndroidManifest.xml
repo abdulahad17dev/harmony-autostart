@@ -7,9 +7,9 @@
     <!-- BAL exemption candidate (also appops / pm grant tested) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <!-- Explicit launch of redteam.tube/.MainActivity needs package visibility. -->
+    <!-- Explicit launch of com.redautostart/.AutostartService needs package visibility. -->
     <queries>
-        <package android:name="redteam.tube" />
+        <package android:name="com.redautostart" />
     </queries>
 
     <application android:label="@string/app_name">

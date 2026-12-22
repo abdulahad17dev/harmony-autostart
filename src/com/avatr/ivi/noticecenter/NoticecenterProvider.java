@@ -29,14 +29,15 @@ import java.util.Locale;
  *   Uri.parse("content://" + pkg + ".provider")
  * then calls ContentResolver.call(uri, "startProc", null, bundle) on
  * first start / power-on / USER_UNLOCKED / user switch (uid 10126).
- * This app owns that authority and, on startProc, launches redteam.tube
- * as a visible proof of the boot autostart.
+ * This app owns that authority and, on startProc, launches
+ * com.redautostart/.AutostartService (user-chosen app launcher).
  */
 public class NoticecenterProvider extends ContentProvider {
     private static final String TAG = "G318_SQUAT";
     private static final String LOG_FILE = "startproc_hit.txt";
-    private static final String TARGET_PKG = "redteam.tube";
-    private static final String TARGET_ACT = "redteam.tube.MainActivity";
+    private static final String TARGET_PKG = "com.redautostart";
+    private static final String TARGET_ACTION = "com.redautostart.action.START";
+    private static final String TARGET_SVC = "com.redautostart.AutostartService";
 
     @Override
     public boolean onCreate() {
@@ -87,9 +88,8 @@ public class NoticecenterProvider extends ContentProvider {
     }
 
     private Intent targetIntent() {
-        Intent i = new Intent();
-        i.setComponent(new ComponentName(TARGET_PKG, TARGET_ACT));
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        Intent i = new Intent(TARGET_ACTION);
+        i.setClassName(TARGET_PKG, TARGET_SVC);
         return i;
     }
 
@@ -102,8 +102,8 @@ public class NoticecenterProvider extends ContentProvider {
 
     private void direct(String prefix) {
         try {
-            getContext().startActivity(targetIntent());
-            append(prefix + " | STRATEGY1 direct startActivity CALLED (no exception)\n");
+            getContext().startForegroundService(targetIntent());
+            append(prefix + " | STRATEGY1 direct startForegroundService CALLED (no exception)\n");
             Log.i(TAG, "STRATEGY1 direct CALLED");
         } catch (Throwable t) {
             append(prefix + " | STRATEGY1 FAIL " + t + "\n");
@@ -114,21 +114,14 @@ public class NoticecenterProvider extends ContentProvider {
     private void pendingIntent(String prefix) {
         try {
             Context ctx = getContext();
-            PendingIntent pi = PendingIntent.getActivity(ctx, 0, targetIntent(),
+            PendingIntent pi = PendingIntent.getForegroundService(ctx, 0, targetIntent(),
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             ActivityOptions opts = ActivityOptions.makeBasic();
-            // The runtime ActivityOptions on this unit lacks the setter, but
-            // framework/services dex contain the key
-            // "android.pendingIntent.backgroundActivityAllowed".
-            // Send several option variants: AOSP reads it via getInt(...,0);
-            // MODE_BACKGROUND_ACTIVITY_START_ALLOWED == 1.
             Bundle options = opts.toBundle();
-            // AOSP also reads this key via getInt(...,0);
-            // MODE_BACKGROUND_ACTIVITY_START_ALLOWED == 1.
             options.putInt("android.pendingIntent.backgroundActivityAllowed", 1);
             pi.send(ctx, 0, null, null, null, null, options);
-            append(prefix + " | STRATEGY2 PendingIntent SENT (with BG-start options)\n");
-            Log.i(TAG, "STRATEGY2 PendingIntent SENT");
+            append(prefix + " | STRATEGY2 PendingIntent(foregroundSvc) SENT\n");
+            Log.i(TAG, "STRATEGY2 PendingIntent(foregroundSvc) SENT");
         } catch (Throwable t) {
             append(prefix + " | STRATEGY2 FAIL " + t + "\n");
             Log.e(TAG, "STRATEGY2 FAIL", t);
@@ -137,14 +130,14 @@ public class NoticecenterProvider extends ContentProvider {
 
     private void amStart(String prefix) {
         try {
-            String cmd = "am start --user 11 -n " + TARGET_PKG + "/" + TARGET_ACT;
+            String cmd = "am start-foreground-service --user 11 -n " + TARGET_PKG + "/" + TARGET_SVC;
             Process p = Runtime.getRuntime().exec(new String[]{"/system/bin/sh", "-c", cmd});
             boolean done = p.waitFor(4, java.util.concurrent.TimeUnit.SECONDS);
             String out = readAll(p.getInputStream()) + readAll(p.getErrorStream());
-            append(prefix + " | STRATEGY3 am start done=" + done
+            append(prefix + " | STRATEGY3 am start-foreground-service done=" + done
                     + (done ? " exit=" + p.exitValue() : "")
                     + " output=" + out.trim() + "\n");
-            Log.i(TAG, "STRATEGY3 am start done=" + done + " output=" + out.trim());
+            Log.i(TAG, "STRATEGY3 am start-foreground-service done=" + done + " output=" + out.trim());
         } catch (Throwable t) {
             append(prefix + " | STRATEGY3 FAIL " + t + "\n");
             Log.e(TAG, "STRATEGY3 FAIL", t);
