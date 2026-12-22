@@ -12,7 +12,7 @@ S=${S:-}
 USER_ID=${USER_ID:-11}
 PKG=com.avatr.ivi.noticecenter
 AUTHORITY=com.avatr.ivi.noticecenter.provider
-TARGET=redteam.tube
+TARGET=com.redautostart
 
 adb_sh() {
     if [ -n "$S" ]; then "$ADB" -s "$S" shell "$1"; else "$ADB" shell "$1"; fi
@@ -23,7 +23,7 @@ echo "[*] waiting for a device"
 "$ADB" devices
 
 echo "[*] build (build.bat)"
-cmd //c build.bat 2>&1 | grep -E "Compilation OK|DEX OK|Link OK|BUILD DONE|ERROR" || true
+cmd //c build.bat 2>&1 | grep -E "Compilation OK|R8 OK|Link OK|BUILD DONE|ERROR" || true
 test -f build/noticecenter.apk || { echo "ERROR: APK not built"; exit 1; }
 
 echo "[*] session install via VehicleSessionInstaller (user $USER_ID)"
@@ -44,4 +44,4 @@ adb_sh "content call --user $USER_ID --uri content://$AUTHORITY --method startPr
 sleep 4
 adb_sh "dumpsys activity activities 2>/dev/null | grep -E 'ResumedActivity' | head -2"
 
-echo "[*] done. Expect '$TARGET/.MainActivity' on top."
+echo "[*] done. AutostartService will launch selected apps."
