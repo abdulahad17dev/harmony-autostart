@@ -1,5 +1,6 @@
 # harmony-autostart - generated / local-only files
 build/
+build_self/
 *.apk
 *.idsig
 dev.keystore
