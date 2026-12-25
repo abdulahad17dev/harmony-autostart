@@ -22,6 +22,12 @@
             </intent-filter>
         </activity>
 
+        <!-- Universal ContentProvider API for other apps -->
+        <provider
+            android:name=".RedProvider"
+            android:authorities="com.redautostart.provider"
+            android:exported="true" />
+
         <!-- Called by another app: startForegroundService() with the component or the action. -->
         <service
             android:name=".AutostartService"

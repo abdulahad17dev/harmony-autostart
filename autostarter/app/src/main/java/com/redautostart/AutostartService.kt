@@ -1,9 +1,12 @@
 package com.redautostart
 
+import android.app.ActivityOptions
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Handler
@@ -55,11 +58,45 @@ class AutostartService : Service() {
         val index = queue.indexOfFirst(::launch)
         val rest = if (index < 0) emptyList() else queue.drop(index + 1)
         if (rest.isEmpty()) {
-            Log.i(TAG, "done")
+            Log.i(TAG, "apps done")
+            launchServices(Prefs(this).services)
             handler.postDelayed(::stopSelf, SETTLE_MS)
         } else {
             handler.postDelayed({ launchNext(rest, delayMs) }, delayMs)
         }
+    }
+
+    /**
+     * Starts registered service components (e.g. a foreground overlay service).
+     *
+     * A direct startForegroundService() from a background process is silently blocked by
+     * Huawei's iaware / trustsbase ("AppStart: req:S, alw:0[SF]") without throwing. The
+     * PendingIntent path with backgroundActivityAllowed=1 is the same one noticecenter uses
+     * to reach this very service from CarDispCtrlSvc, and it gets through.
+     */
+    private fun launchServices(components: List<String>) {
+        components.forEach { comp ->
+            runCatching {
+                val cn = ComponentName.unflattenFromString(comp)
+                    ?: throw IllegalArgumentException("bad component: $comp")
+                val pi = PendingIntent.getForegroundService(
+                    this, comp.hashCode(), Intent().setComponent(cn),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                val opts = ActivityOptions.makeBasic().toBundle().apply {
+                    putInt("android.pendingIntent.backgroundActivityAllowed", 1)
+                }
+                pi.send(this, 0, null, null, null, null, opts)
+                Log.i(TAG, "service started via PendingIntent: $comp")
+            }.onFailure { Log.w(TAG, "service failed: $comp", it) }
+        }
+    }
+
+    companion object {
+        private const val TAG = "AutoStart"
+        private const val CHANNEL = "autostart"
+        private const val NOTIFICATION_ID = 1
+        private const val SETTLE_MS = 700L
     }
 
     /** Small "starting apps" badge under the status bar; lets touches through. */
@@ -122,10 +159,5 @@ class AutostartService : Service() {
         super.onDestroy()
     }
 
-    companion object {
-        private const val TAG = "AutoStart"
-        private const val CHANNEL = "autostart"
-        private const val NOTIFICATION_ID = 1
-        private const val SETTLE_MS = 700L
-    }
+
 }
