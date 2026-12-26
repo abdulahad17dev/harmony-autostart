@@ -90,6 +90,7 @@ harmony-autostart/
 ├── src/.../NoticecenterProvider.java
 ├── installer/                       # VehicleSessionInstaller (session install)
 ├── README.md
+├── API.md                            # universal autostart API guide (RedProvider)
 │
 └── autostarter/                     # com.redautostart (Gradle / Kotlin)
     ├── app/src/main/java/com/redautostart/
@@ -180,10 +181,28 @@ adb logcat -d -b all | grep AutoStart
 
 ## 7. Provider API
 
+### 7.1 noticecenter — `com.avatr.ivi.noticecenter.provider`
+
 | Method | Description |
 |--------|-------------|
 | `startProc` | Writes marker + launches `AutostartService` via PendingIntent |
 | `getlog` | Returns the durable marker (`files/startproc_hit.txt`) |
+
+### 7.2 Universal autostart API — `com.redautostart.provider`
+
+`com.redautostart` exposes its own `ContentProvider`: any app registers once and is launched at
+every boot, without `BOOT_COMPLETED`, root or ADB.
+
+| Method | Description |
+|--------|-------------|
+| `register` | Add an app (`type=activity`) or a foreground service (`type=service`) to the boot list |
+| `unregister` | Remove from the boot list |
+| `isRegistered` | Check registration |
+| `list` / `getState` | Read the current boot list and configuration |
+| `autostart` | Trigger the whole launch chain immediately |
+
+Full integration guide, copy-paste Kotlin client (no dependencies), `<queries>` requirement and
+ADB verification commands: **[API.md](API.md)**.
 
 ---
 
